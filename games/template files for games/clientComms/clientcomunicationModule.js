@@ -22,7 +22,7 @@ function comms(address){
 		tcomms.io.emit('sendUsername', {
 				ID:localStorage.commsID,
 				name:localStorage.userName,
-				command:'onConnect',
+				command:'onReConnect',
 				data:localStorage.userName
 			}, function (responseData) {
 			console.log('Callback called with data:', responseData);

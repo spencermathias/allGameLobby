@@ -24,7 +24,7 @@ function getproxyport(defaultport){
 var uid =require( 'uid').uid;
 const EventEmitter = require('events');
 var IDs={}
-var allClients=[]
+var removeIds=[]
 novelCount=0
 
 var withoutParent={
@@ -95,6 +95,7 @@ withoutParent.createServer= function(serverConfgObject,closeCondition){
 	withoutParent.port = serverConfgObject.standAlonePort;
 	withoutParent.server = withoutParent.http.createServer(withoutParent.app).listen(withoutParent.port,"0.0.0.0",511,function(){console.log("Server connected to socket: "+withoutParent.port);});//Server listens on the port 8124
 	withoutParent.io = withoutParent.io.listen(withoutParent.server);
+	console.log('opened io server without parent')
 	//withoutParent.myEmiter = new EventEmiter()
 	//withoutParent.myEmiter.on('close',(gameID)=>{
 	//	if(closeCondition(gameID)){console.log('would have closed')}else{'would not have closed'}
@@ -110,7 +111,8 @@ withoutParent.createServer= function(serverConfgObject,closeCondition){
 			if(serverConfgObject.keepsockets ){
 				if(IDs[data.ID]){
 					IDs[gameID]=IDs[data.ID]
-					delete IDs[data.ID]
+					removeIds.push(data.ID)
+					//delete IDs[data.ID]
 				}
 			}
 			gameID=IDs[gameID]
@@ -132,9 +134,9 @@ withoutParent.createServer= function(serverConfgObject,closeCondition){
 		});
 		
 		socket.on("disconnect",function() {
-			console.log(socket)
-			console.log('active game sockets',withoutParent.struct.sockets)
-			console.log('socketList',withoutParent.socketList)
+			//console.log(socket)
+			//console.log('active game sockets',withoutParent.struct.sockets)
+			//console.log('socketList',withoutParent.socketList)
 			console.log('socketList',Object.keys(socket))
 			if(socket.userData==undefined){socket.userData={}}
 			let player=withoutParent.struct.sockets[socket.userData.myIDinGame]
@@ -148,6 +150,16 @@ withoutParent.createServer= function(serverConfgObject,closeCondition){
 		});
 		withoutParent.savedcommands=[]
 		socket.on("gameCommands",function(data){
+			let kicklist=[]
+			for(let i of removeIds){
+				if(IDs[i]==socket.userData.myIDinGame && i!=socket.userData.myIDinGame){
+					kicklist.push(i)
+				}
+			}
+			removeIds=[]
+			while(kicklist.length){
+				delete IDs[kicklist.pop()]
+			}
 			withoutParent.runGameCommand(socket,data)
 		})
 		
