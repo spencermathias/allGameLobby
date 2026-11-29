@@ -1,16 +1,17 @@
 const { fork } = require('child_process');
 const http = require('http');
-var io = require('socket.io');
+const { Server } = require('socket.io');
 var express = require('express'); // for serving webpages
 const fs = require('fs');// for geting file system
 //var conDB=require('./mysqlConfig/databaseLogin.js')
 var app = express();
 var uid =require( 'uid').uid;
 var port=8081
+var gameCommandAckTimeoutMs = 30000
 
 var server = http.createServer(app).listen(port,"0.0.0.0",511,function(){console.log(__line,"Server connected to socket: "+port);});//Server listens on the port 8124
 console.log('server started')
-io = io.listen(server);
+const io = new Server(server);
 
 app.use(express.static('./IPconfiguration'))
 app.use(express.static('./gameHelperFunctions'))
@@ -34,6 +35,22 @@ function defaultUserData(gameID){
 		userName: "player"+gameID.slice(11),
 		childProcessName:'',
 		myIDinGame:gameID
+	}
+}
+
+function clearPendingAcknowledgements(forked, playerID, error){
+	if(!forked.pendingAcknowledgements){
+		return
+	}
+	for(let [acknowledgementID,pending] of forked.pendingAcknowledgements){
+		if(playerID!==undefined&&pending.playerID!==playerID){
+			continue
+		}
+		clearTimeout(pending.timer)
+		forked.pendingAcknowledgements.delete(acknowledgementID)
+		if(error&&pending.socket.connected){
+			pending.callback({ok:false,error:error})
+		}
 	}
 }
 
@@ -118,6 +135,8 @@ io.sockets.on("connection", function(socket) {
 			//socket.userData.myIDinGame=socket.id
 			//new forked
 			let forked = fork(avalibleGames[type].dirName+avalibleGames[type].serverPath,[],{execArgv:['--inspect=7000']});
+			forked.pendingAcknowledgements=new Map()
+			forked.nextAcknowledgementID=0
 			//forked.send({ID:socket.userData.myIDinGame,command:'addPlayer'})
 			forked.room=type+room
 			
@@ -126,6 +145,15 @@ io.sockets.on("connection", function(socket) {
 			forked.disconnectedPlayers=[]
 			let namespace='/'+type+'Connect'
 			forked.on('message', (msg)=>{
+				if(msg.acknowledgementID!==undefined){
+					let pending=forked.pendingAcknowledgements.get(msg.acknowledgementID)
+					if(pending){
+						clearTimeout(pending.timer)
+						forked.pendingAcknowledgements.delete(msg.acknowledgementID)
+						pending.callback(msg.acknowledgementResult)
+					}
+					return
+				}
 				let playerID=msg.playerID
 				let command=msg.command
 				let data=msg.data
@@ -165,6 +193,11 @@ io.sockets.on("connection", function(socket) {
 				}
 			});
 			forked.on('exit', function(code) {
+				clearPendingAcknowledgements(
+					forked,
+					undefined,
+					'Game server exited before acknowledging the action.'
+				)
 				console.log(`About to exit ${forked.room} with code ${code}`);
 				forked.connectorSocket.in(forked.room).emit('forward to room','/')
 				delete allforked[forked.room]
@@ -276,22 +309,54 @@ function connectionFunction(socket){
 		callback(responseData);
 	});
 	
-	socket.on('gameCommands',(mes)=>{
+	socket.on('gameCommands',(mes, acknowledge)=>{
 		if(allforked[roomname]!=undefined){
 			let message2server={gameID:IDs[gameID],data:mes}
+			let isEndMessage=false
 			if(mes.command=='message'){
 				if(JSON.parse(mes.data).message==='end'){
+					isEndMessage=true
 					console.log(__line,''+socket.userData.username+" forced close");
 					message2server={closeout:true,ID:socket.userData.myIDinGame}
-					allforked[roomname].send(message2server)
 				}
 			}
 			console.log('sending comand to ',roomname,'and ID:',IDs[gameID])
 			//message2server.gameID=IDs[gameID] socket.userData.myIDinGame
 			console.log(message2server)
-			allforked[roomname].send(message2server)
+			if(isEndMessage){
+				if(typeof acknowledge==='function'){
+					acknowledge({ok:true})
+				}
+				allforked[roomname].send(message2server)
+			}else{
+				let forked=allforked[roomname]
+				if(typeof acknowledge==='function'){
+					forked.nextAcknowledgementID+=1
+					let acknowledgementID=forked.nextAcknowledgementID
+					let pending={
+						playerID:IDs[gameID],
+						socket:socket,
+						callback:acknowledge
+					}
+					pending.timer=setTimeout(()=>{
+						forked.pendingAcknowledgements.delete(acknowledgementID)
+						if(socket.connected){
+							acknowledge({
+								ok:false,
+								error:'Timed out waiting for the game server acknowledgement.'
+							})
+						}
+					},gameCommandAckTimeoutMs)
+					forked.pendingAcknowledgements.set(acknowledgementID,pending)
+					message2server.acknowledgementID=acknowledgementID
+				}
+				forked.send(message2server)
+			}
 		}else{
 			message( socket, 'room dosenot exist forwarding to lobby', serverColor);
+			if(typeof acknowledge==='function'){
+				acknowledge({ok:false,error:'The game room no longer exists.'})
+			}
 			//socket.emit('forward to room','/')
 			console.log( socket.ID, 'room dosenot exist forwarding to lobby',gameID);
 		} 
@@ -303,6 +368,7 @@ function connectionFunction(socket){
 		console.log('sending comand to ',roomname,'and ID:',IDs[gameID])
 		console.log(message2server)
 		if(allforked[roomname]){
+			clearPendingAcknowledgements(allforked[roomname],IDs[gameID])
 			allforked[roomname].send(message2server)
 		}
 		delete allClients[IDs[gameID]]

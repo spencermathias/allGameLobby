@@ -24,9 +24,6 @@ class Deck{
 		this.totalCards = constants.shift() //first number is the total number of cards
 			
 		this.divConstants = constants //CONST
-		//this.pile =[]
-		//for( let i = 0;i<this.totalCards;i++){this.pile.push(this.getProperties(i));}
-		//if(!isClient){this.shuffle(5)}
 		if(deckDict[deckID]!=undefined){
 			this.deckID=''+deckID+deckDict.novelcount
 			deckDict.novelcount++
@@ -37,8 +34,8 @@ class Deck{
 		}
 		this.cardSettings = {
 			funct2changeCard:undefined,
-			click:function(){
-				console.log('not overloaded yet')
+			funct2makeClickFunct:function(){
+				return ()=>{console.log('not overloaded yet')}
 			},
 			width:10
 		}
@@ -64,7 +61,13 @@ class Deck{
 		return cardProp
 	}
 	
-	
+	setCardVis(width,funct2changeCard,clickFunction){
+		this.cardSettings = {
+			funct2changeCard:funct2changeCard,
+			funct2makeClickFunct:clickFunction,
+			width:width
+		}
+	}
 	
 	makeCardObject(cardNum){
 		let cardVals=this.getProperties(cardNum)
@@ -75,7 +78,9 @@ class Deck{
 		for(let prop in newProps){
 			newCard.visuals[prop]=newProps[prop]
 		}
-		newCard.click=this.cardSettings.click
+		
+		newCard.click=this.cardSettings.funct2makeClickFunct(new IDset(cardNum,this.deckID))
+		newCard.click=this.cardSettings.funct2makeClickFunct(new IDset(cardNum,this.deckID))
 		return newCard
 	}
 	getCards(cardNums){

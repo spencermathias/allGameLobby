@@ -6,11 +6,8 @@ function comms(address){
 		on:function(command,funct){
 			tcomms.functlist[command]=funct
 		},
-		emit:function(command,data){
-			tcomms.io.emit('gameCommands',{command:command,data:data})
-			if(arguments.length>2){
-				console.log("currently you may only have up to 2 arguments, the call and the data")
-			}
+		emit:function(command,data,callback){
+			return tcomms.io.emit('gameCommands',{command:command,data:data},callback)
 		},
 		send:function(data){tcomms.io.emit('gameCommands',{command:'message',data:data})},
 		functlist:{}//,

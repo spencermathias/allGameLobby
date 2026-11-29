@@ -4,14 +4,15 @@
   "description": "Raspberry pi realtime data server based on node.js express and socket.io.",
   "main": "allGamesLobbyServer.js",
   "dependencies": {
+    "allgameplugin": "file:../allgameplugin",
     "express": "^4.16.4",
     "jasmine": "^3.5.0",
-    "socket.io": "^2.2.0",
+    "socket.io": "^4.2.0",
     "uid": "^2.0.0"
   },
   "devDependencies": {},
   "scripts": {
-    "test": "jasmine"
+    "test": "jasmine spec/gameCommandAcknowledgementsSpec.js"
   },
   "repository": {
     "type": "git",

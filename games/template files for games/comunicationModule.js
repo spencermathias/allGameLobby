@@ -31,17 +31,23 @@ var withoutParent={
 	socketList:{},
 	moduleColor:'#aaaaaa',
 	savedcommands:[],
-	runGameCommand:function(socket,data){
+	runGameCommand:function(socket,data,callback){
 		try{
 			let player=withoutParent.struct.sockets[socket.userData.myIDinGame]
 			//console.log(player.id+'sends to server: ',data)
-			player[data.command](data.data)
+			if(!player||typeof player[data.command]!='function'){
+				throw new Error('the command '+data.command+' is not registered')
+			}
+			player[data.command](data.data,callback)
 		}
 		catch(err){
 			//console.log(data)
 			console.log("the command "+data.command+" did not work")
 			console.log("it gave a "+err.name)
 			console.log("with a message of "+err.message)
+			if(typeof callback=='function'){
+				callback({ok:false,error:err.message})
+			}
 		}
 	}
 }
@@ -149,7 +155,7 @@ withoutParent.createServer= function(serverConfgObject,closeCondition){
 			if(player!=undefined&&player.message!=undefined){player.message(message)}
 		});
 		withoutParent.savedcommands=[]
-		socket.on("gameCommands",function(data){
+		socket.on("gameCommands",function(data,callback){
 			let kicklist=[]
 			for(let i of removeIds){
 				if(IDs[i]==socket.userData.myIDinGame && i!=socket.userData.myIDinGame){
@@ -160,7 +166,7 @@ withoutParent.createServer= function(serverConfgObject,closeCondition){
 			while(kicklist.length){
 				delete IDs[kicklist.pop()]
 			}
-			withoutParent.runGameCommand(socket,data)
+			withoutParent.runGameCommand(socket,data,callback)
 		})
 		
 	})

@@ -4,7 +4,7 @@ function resizeCanvas(){
 	canvas.width = window.innerWidth - $('#sidebar').width() - 50;
 	canvas.height = window.innerHeight - 2;
 	console.log('canvas resized to: ', canvas.width, canvas.height);
-	resizeDrawings();
+	//resizeDrawings();
 }
 
 function changeName(userId){

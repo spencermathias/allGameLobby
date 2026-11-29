@@ -5,18 +5,24 @@ var withParent={
 	socketList:{},
 	moduleColor:'#aaaaaa',
 	savedcommands:[],
-	runGameCommand:function(gameID,data){
+	runGameCommand:function(gameID,data,callback){
 		try{
 			let player=withParent.struct.sockets[gameID]
 			//console.log('player',player)
 			console.log('sockets',withParent.struct)
-			player[data.command](data.data)
+			if(!player||typeof player[data.command]!='function'){
+				throw new Error('the command '+data.command+' is not registered')
+			}
+			player[data.command](data.data,callback)
 		}
 		catch(err){
 			//console.log(data)
 			console.log("the command "+data.command+" did not work")
 			console.log("it gave a "+err.name)
 			console.log("with a message of "+err.message)
+			if(typeof callback=='function'){
+				callback({ok:false,error:err.message})
+			}
 		}
 	},
 	message:function(socket,data){
@@ -90,7 +96,17 @@ withParent.createServer= function(serverConfgObject,closeCondition){
 				if(closeCondition(dataIn.gameID)){return process.exit(0)}
 			}
 			console.log(dataIn)
-			withParent.runGameCommand(dataIn.gameID,dataIn.data)
+			let acknowledge
+			if(dataIn.acknowledgementID!==undefined){
+				acknowledge=function(result){
+					process.send({
+						playerID:dataIn.gameID,
+						acknowledgementID:dataIn.acknowledgementID,
+						acknowledgementResult:result
+					})
+				}
+			}
+			withParent.runGameCommand(dataIn.gameID,dataIn.data,acknowledge)
 		}else{
 			try{
 				std1.emit('data',dataIn.input)
