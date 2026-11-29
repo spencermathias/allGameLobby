@@ -1,21 +1,28 @@
 
+const EventEmitter = require('events');
 
 var withParent={
 	socketList:{},
 	moduleColor:'#aaaaaa',
 	savedcommands:[],
-	runGameCommand:function(gameID,data){
+	runGameCommand:function(gameID,data,callback){
 		try{
 			let player=withParent.struct.sockets[gameID]
 			//console.log('player',player)
 			console.log('sockets',withParent.struct)
-			player[data.command](data.data)
+			if(!player||typeof player[data.command]!='function'){
+				throw new Error('the command '+data.command+' is not registered')
+			}
+			player[data.command](data.data,callback)
 		}
 		catch(err){
 			//console.log(data)
 			console.log("the command "+data.command+" did not work")
 			console.log("it gave a "+err.name)
 			console.log("with a message of "+err.message)
+			if(typeof callback=='function'){
+				callback({ok:false,error:err.message})
+			}
 		}
 	},
 	message:function(socket,data){
@@ -37,9 +44,11 @@ var withParent={
 withParent.defaultSocket=function(gameID){
 	return{
 		id:gameID,
+		userName:gameID,
 		on: function(command,costomFunction){
 			let player=withParent.struct.sockets[gameID]
 			player[command]=costomFunction
+			console.log('lodded '+command)
 			if(arguments.length!=2){
 				console.log("currently you must have 2 arguments, the call and the function")
 			}
@@ -47,6 +56,10 @@ withParent.defaultSocket=function(gameID){
 		emit:function(command,data){
 			console.log('server sends out to player '+gameID+': ',{command:command,data:data})
 			process.send({playerID:gameID,command:command,data:data})
+		},
+		message:function(data){
+			withParent.message( gameID, "You: " + data, withParent.moduleColor);
+			withparent.message( {from:gameID}, "" + withparent.struct.sockets[gameID].userName + ": " + data.message, chatColor);
 		},
 		broadcast:{
 			id:{from:gameID},
@@ -58,19 +71,42 @@ withParent.defaultSocket=function(gameID){
 	}
 }
 
-withParent.createServer= function(serverConfgObject){
+withParent.createServer= function(serverConfgObject,closeCondition){
 	process.send({playerID:'use',path:"../template files for games/clientComms"})
+	withParent.myEmiter = new EventEmitter()
+	withParent.myEmiter.on('close',(gameID)=>{
+		if(closeCondition(gameID)){return process.exit(0)}else{'did not close'}
+	})
 	process.on('message', function(dataIn){
 		if(dataIn.debug==undefined){
-			console.log('current struct',withParent.struct.sockets)
-			if(withParent.struct.sockets[dataIn.gameID]==undefined){
-				let temp=withParent.defaultSocket(dataIn.gameID)
-				console.log('default Socket',temp)
-				withParent.struct.sockets[dataIn.gameID]=temp
-				withParent.struct.sockets.connection(withParent.struct.sockets[dataIn.gameID])
-				console.log('after connection',withParent.struct.sockets[dataIn.gameID])
+			if(dataIn.gameID!=undefined){
+				console.log('current struct',withParent.struct.sockets)
+				if(withParent.struct.sockets[dataIn.gameID]==undefined){
+					let temp=withParent.defaultSocket(dataIn.gameID)
+					//console.log('default Socket',temp)
+					withParent.struct.sockets[dataIn.gameID]=temp
+					withParent.struct.sockets.connection(withParent.struct.sockets[dataIn.gameID])
+					if(dataIn.data!=undefined && typeof withParent.struct.sockets[dataIn.gameID].userName=="string"){
+						withParent.struct.sockets[dataIn.gameID].userName=dataIn.data.name
+					}
+					//console.log('after connection',withParent.struct.sockets[dataIn.gameID])
+				}
 			}
-			withParent.runGameCommand(dataIn.gameID,dataIn.data)
+			if(dataIn.closeout){
+				if(closeCondition(dataIn.gameID)){return process.exit(0)}
+			}
+			console.log(dataIn)
+			let acknowledge
+			if(dataIn.acknowledgementID!==undefined){
+				acknowledge=function(result){
+					process.send({
+						playerID:dataIn.gameID,
+						acknowledgementID:dataIn.acknowledgementID,
+						acknowledgementResult:result
+					})
+				}
+			}
+			withParent.runGameCommand(dataIn.gameID,dataIn.data,acknowledge)
 		}else{
 			try{
 				std1.emit('data',dataIn.input)

@@ -6,11 +6,8 @@ function comms(address){
 		on:function(command,funct){
 			tcomms.functlist[command]=funct
 		},
-		emit:function(command,data){
-			tcomms.io.emit('gameCommands',{command:command,data:data})
-			if(arguments.length>2){
-				console.log("currently you may only have up to 2 arguments, the call and the data")
-			}
+		emit:function(command,data,callback){
+			return tcomms.io.emit('gameCommands',{command:command,data:data},callback)
 		},
 		send:function(data){tcomms.io.emit('gameCommands',{command:'message',data:data})},
 		functlist:{}//,
@@ -21,18 +18,19 @@ function comms(address){
 		tcomms.savedcommands=[]
 		tcomms.io.emit('sendUsername', {
 				ID:localStorage.commsID,
-				name:localStorage.userName
+				name:localStorage.userName,
+				command:'onReConnect',
+				data:localStorage.userName
 			}, function (responseData) {
-			//tcomms.ready=true
 			console.log('Callback called with data:', responseData);
 			if(responseData=='return'){
 				window.location.href='/'
 			}else{
 				localStorage.commsID=responseData
 				tcomms.id=responseData
+				tcomms.functlist.connect()
 			}
 		});
-		tcomms.functlist.connect()
 	});
 	
 	tcomms.io.on('forward to room',(path)=>{
