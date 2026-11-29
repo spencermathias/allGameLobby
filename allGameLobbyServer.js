@@ -258,7 +258,7 @@ function getGames(){
 			}
 		}catch(err){
 			console.log('did not succesfuly import ',file)
-			//console.log(file,' err ',err)
+			console.log(file,' err ',err)
 		}
 	});
 	console.log(avalibleGames)
