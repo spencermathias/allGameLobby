@@ -6,7 +6,7 @@ const fs = require('fs');// for geting file system
 //var conDB=require('./mysqlConfig/databaseLogin.js')
 var app = express();
 var uid =require( 'uid').uid;
-var port=8081
+var port=80
 var gameCommandAckTimeoutMs = 30000
 
 var server = http.createServer(app).listen(port,"0.0.0.0",511,function(){console.log(__line,"Server connected to socket: "+port);});//Server listens on the port 8124

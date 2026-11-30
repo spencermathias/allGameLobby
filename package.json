@@ -2,7 +2,7 @@
   "name": "allgames",
   "version": "3.0.0",
   "description": "Raspberry pi realtime data server based on node.js express and socket.io.",
-  "main": "allGamesLobbyServer.js",
+  "main": "allGameLobbyServer.js",
   "dependencies": {
     "allgameplugin": "file:../allgameplugin",
     "express": "^4.16.4",
@@ -12,7 +12,8 @@
   },
   "devDependencies": {},
   "scripts": {
-    "test": "jasmine spec/gameCommandAcknowledgementsSpec.js"
+    "test": "jasmine spec/gameCommandAcknowledgementsSpec.js",
+    "start": "node allGameLobbyServer.js"
   },
   "repository": {
     "type": "git",
