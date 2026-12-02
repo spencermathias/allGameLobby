@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 git -C "$ROOT" pull --ff-only
-git -C "$ROOT/../allgameplugin" pull --ff-only
+npm --prefix "$ROOT" install --package-lock-only --save-exact allgameplugin@latest
 npm --prefix "$ROOT" ci
 
-npm start
+npm --prefix "$ROOT" start
