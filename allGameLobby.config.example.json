@@ -1,0 +1,5 @@
+{
+  "gameConfigs": [
+    "./games/Rage/serverconfig.js"
+  ]
+}

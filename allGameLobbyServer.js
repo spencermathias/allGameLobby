@@ -3,11 +3,48 @@ const http = require('http');
 const { Server } = require('socket.io');
 var express = require('express'); // for serving webpages
 const fs = require('fs');// for geting file system
+const path = require('path');
 //var conDB=require('./mysqlConfig/databaseLogin.js')
 var app = express();
 var uid =require( 'uid').uid;
-var port=80
+var port=8080
 var gameCommandAckTimeoutMs = 30000
+
+function readGameConfigPaths(){
+	let configFile=process.env.ALL_GAME_LOBBY_CONFIG
+	let configArgument=process.argv.indexOf('--config')
+	if(configArgument!==-1){
+		if(!process.argv[configArgument+1]){
+			throw new Error('Expected a file path after --config.')
+		}
+		configFile=process.argv[configArgument+1]
+	}
+	if(!configFile){
+		let defaultConfigFile=path.join(__dirname,'allGameLobby.config.json')
+		if(fs.existsSync(defaultConfigFile)){
+			configFile=defaultConfigFile
+		}
+	}
+	if(!configFile){
+		return null
+	}
+	let resolvedConfigFile=path.resolve(configFile)
+	let config=JSON.parse(fs.readFileSync(resolvedConfigFile,'utf8'))
+	if(!config||!Array.isArray(config.gameConfigs)){
+		throw new Error('Lobby config must contain a gameConfigs array: '+resolvedConfigFile)
+	}
+	return config.gameConfigs.map((configPath,index)=>{
+		if(typeof configPath!=='string'||configPath.trim()===''){
+			throw new Error('Invalid game config path at gameConfigs['+index+'] in '+resolvedConfigFile)
+		}
+		let resolvedGameConfig=path.resolve(path.dirname(resolvedConfigFile),configPath)
+		if(!fs.existsSync(resolvedGameConfig)){
+			throw new Error('Game config file does not exist: '+resolvedGameConfig)
+		}
+		return resolvedGameConfig
+	})
+}
+var configuredGameConfigPaths=readGameConfigPaths()
 
 var server = http.createServer(app).listen(port,"0.0.0.0",511,function(){console.log(__line,"Server connected to socket: "+port);});//Server listens on the port 8124
 console.log('server started')
@@ -134,7 +171,7 @@ io.sockets.on("connection", function(socket) {
 			room+=1
 			//socket.userData.myIDinGame=socket.id
 			//new forked
-			let forked = fork(avalibleGames[type].dirName+avalibleGames[type].serverPath,[],{execArgv:['--inspect=7000']});
+			let forked = fork(path.resolve(avalibleGames[type].dirName,avalibleGames[type].serverPath),[],{execArgv:['--inspect=7000']});
 			forked.pendingAcknowledgements=new Map()
 			forked.nextAcknowledgementID=0
 			//forked.send({ID:socket.userData.myIDinGame,command:'addPlayer'})
@@ -167,19 +204,9 @@ io.sockets.on("connection", function(socket) {
 						console.log('room',forked.room)
 						forked.connectorSocket.in(forked.room).emit('gameCommands',{command:command,data:data})
 					}else if(playerID=='use'){
-						let path=msg.path
-						if(path.charAt(0)=='.'&&path.charAt(1)=='.'){
-							fullpath="./games"+path.substr(2)
-							console.log(fullpath)
-							app.use(namespace,express.static(fullpath))
-						}else if(path.charAt(0)=='.'){
-							fullpath=avalibleGames[type].dirName.substr(0,avalibleGames[type].dirName.length-1)+path.substr(1)
-							console.log(fullpath)
-							app.use(namespace,express.static(fullpath))
-						}else{
-							console.log(avalibleGames[type].dirName+msg.path)
-							app.use(namespace,express.static(avalibleGames[type].dirName+msg.path))
-						}
+						let fullpath=path.resolve(avalibleGames[type].dirName,msg.path)
+						console.log(fullpath)
+						app.use(namespace,express.static(fullpath))
 					}else if(playerID.from!=undefined){
 						allClients[playerID.from].broadcast.emit('gameCommands',{command:command,data:data})
 					}else if(allClients[playerID]!=undefined){
@@ -224,14 +251,19 @@ io.sockets.on("connection", function(socket) {
 
 
 function getGames(){
-	const testFolder = './games/';
-	fs.readdirSync(testFolder).forEach(file => {
+	const testFolder = path.join(__dirname,'games');
+	const gameConfigPaths=configuredGameConfigPaths||fs.readdirSync(testFolder).map(file=>path.join(testFolder,file,'serverconfig.js'))
+	gameConfigPaths.forEach(configPath => {
 		try{
-			let temp=require('./games/'+file+'/serverconfig.js')
+			let temp=require(configPath)
+			if(!temp||typeof temp!=='object'||typeof temp.serverPath!=='string'){
+				throw new Error('Game config must export an object with a serverPath.')
+			}
+			let gameDirectory=path.dirname(configPath)
 			let name=''
-			temp.dirName='./games/'+file+'/'
+			temp.dirName=gameDirectory+path.sep
 			if(temp.name==undefined){
-				name=file
+				name=path.basename(gameDirectory)
 			}else{
 				name=temp.name
 			}
@@ -257,8 +289,8 @@ function getGames(){
 				}
 			}
 		}catch(err){
-			console.log('did not succesfuly import ',file)
-			console.log(file,' err ',err)
+			console.log('did not succesfuly import ',configPath)
+			console.log(configPath,' err ',err)
 		}
 	});
 	console.log(avalibleGames)
