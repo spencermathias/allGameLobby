@@ -13,6 +13,8 @@ The active `allGameLobby.config.json` is ignored by Git so machine-specific game
 node allGameLobbyServer.js --config ./my-lobby-games.json
 ```
 
+`update.sh` also runs `git pull --ff-only` in each configured game directory. Each directory must be its own Git checkout with an upstream branch configured; the script updates that checkout's current tracked branch.
+
 You can also select a config file with the `ALL_GAME_LOBBY_CONFIG` environment variable. Use the exact folder capitalization in each path, especially on Linux.
 
 Game clients using the shared communication module can request a server acknowledgement with `comms.emit(event, data, callback)`. The game's server handler receives that callback as its second argument and may acknowledge with any serializable result:
