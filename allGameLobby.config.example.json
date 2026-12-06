@@ -1,5 +1,5 @@
 {
   "gameConfigs": [
-    "./games/Rage/serverconfig.js"
+    "./games/rage/serverconfig.js"
   ]
 }
