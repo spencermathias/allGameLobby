@@ -10,7 +10,7 @@ var uid =require( 'uid').uid;
 var port=8080
 var gameCommandAckTimeoutMs = 30000
 
-function readGameConfigPaths(){
+function readGameConfigs(){
 	let configFile=process.env.ALL_GAME_LOBBY_CONFIG
 	let configArgument=process.argv.indexOf('--config')
 	if(configArgument!==-1){
@@ -33,18 +33,54 @@ function readGameConfigPaths(){
 	if(!config||!Array.isArray(config.gameConfigs)){
 		throw new Error('Lobby config must contain a gameConfigs array: '+resolvedConfigFile)
 	}
-	return config.gameConfigs.map((configPath,index)=>{
-		if(typeof configPath!=='string'||configPath.trim()===''){
-			throw new Error('Invalid game config path at gameConfigs['+index+'] in '+resolvedConfigFile)
+	let configDirectory=path.dirname(resolvedConfigFile)
+	return config.gameConfigs.map((gameConfig,index)=>{
+		if(typeof gameConfig==='string'){
+			if(gameConfig.trim()===''){
+				throw new Error('Invalid game config path at gameConfigs['+index+'] in '+resolvedConfigFile)
+			}
+			let configPath=path.resolve(configDirectory,gameConfig)
+			if(!fs.existsSync(configPath)){
+				throw new Error('Game config file does not exist: '+configPath)
+			}
+			return {configPath:configPath,gameDirectory:path.dirname(configPath)}
 		}
-		let resolvedGameConfig=path.resolve(path.dirname(resolvedConfigFile),configPath)
-		if(!fs.existsSync(resolvedGameConfig)){
-			throw new Error('Game config file does not exist: '+resolvedGameConfig)
+		if(!gameConfig||typeof gameConfig!=='object'||Array.isArray(gameConfig)){
+			throw new Error('Invalid game config at gameConfigs['+index+'] in '+resolvedConfigFile)
 		}
-		return resolvedGameConfig
+		if(typeof gameConfig.name!=='string'||gameConfig.name.trim()===''){
+			throw new Error('Game config at gameConfigs['+index+'] must have a name.')
+		}
+		if(typeof gameConfig.directory!=='string'||gameConfig.directory.trim()===''){
+			throw new Error('Game config at gameConfigs['+index+'] must have a directory.')
+		}
+		if(typeof gameConfig.serverPath!=='string'||gameConfig.serverPath.trim()===''){
+			throw new Error('Game config at gameConfigs['+index+'] must have a serverPath.')
+		}
+		if(gameConfig.keepSockets!==undefined&&typeof gameConfig.keepSockets!=='boolean'){
+			throw new Error('Game config keepSockets at gameConfigs['+index+'] must be a boolean.')
+		}
+		if(gameConfig.useWithParent!==undefined&&typeof gameConfig.useWithParent!=='boolean'){
+			throw new Error('Game config useWithParent at gameConfigs['+index+'] must be a boolean.')
+		}
+		if(gameConfig.standAlonePort!==undefined&&(!Number.isInteger(gameConfig.standAlonePort)||gameConfig.standAlonePort<1||gameConfig.standAlonePort>65535)){
+			throw new Error('Game config standAlonePort at gameConfigs['+index+'] must be a valid port number.')
+		}
+		let gameDirectory=path.resolve(configDirectory,gameConfig.directory)
+		let serverPath=path.resolve(gameDirectory,gameConfig.serverPath)
+		if(!fs.existsSync(serverPath)){
+			throw new Error('Game server file does not exist: '+serverPath)
+		}
+		let gameSettings=Object.assign({},gameConfig)
+		delete gameSettings.directory
+		return {
+			configPath:serverPath,
+			gameDirectory:gameDirectory,
+			gameConfig:gameSettings
+		}
 	})
 }
-var configuredGameConfigPaths=readGameConfigPaths()
+var configuredGameConfigs=readGameConfigs()
 
 var server = http.createServer(app).listen(port,"0.0.0.0",511,function(){console.log(__line,"Server connected to socket: "+port);});//Server listens on the port 8124
 console.log('server started')
@@ -252,14 +288,21 @@ io.sockets.on("connection", function(socket) {
 
 function getGames(){
 	const testFolder = path.join(__dirname,'games');
-	const gameConfigPaths=configuredGameConfigPaths||fs.readdirSync(testFolder).map(file=>path.join(testFolder,file,'serverconfig.js'))
-	gameConfigPaths.forEach(configPath => {
+	const gameConfigs=configuredGameConfigs||fs.readdirSync(testFolder).map(file=>{
+		let gameDirectory=path.join(testFolder,file)
+		return {
+			configPath:path.join(gameDirectory,'serverconfig.js'),
+			gameDirectory:gameDirectory
+		}
+	})
+	gameConfigs.forEach(gameConfigEntry => {
+		let configPath=gameConfigEntry.configPath
 		try{
-			let temp=require(configPath)
+			let temp=gameConfigEntry.gameConfig||require(configPath)
 			if(!temp||typeof temp!=='object'||typeof temp.serverPath!=='string'){
 				throw new Error('Game config must export an object with a serverPath.')
 			}
-			let gameDirectory=path.dirname(configPath)
+			let gameDirectory=gameConfigEntry.gameDirectory
 			let name=''
 			temp.dirName=gameDirectory+path.sep
 			if(temp.name==undefined){

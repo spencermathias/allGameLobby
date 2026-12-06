@@ -1,5 +1,18 @@
 {
   "gameConfigs": [
-    "./games/rage/serverconfig.js"
+    {
+      "name": "Rage",
+      "directory": "./games/Rage",
+      "serverPath": "rageLobbyServer.js",
+      "standAlonePort": 8081,
+      "keepSockets": true
+    },
+    {
+      "name": "Quinto",
+      "directory": "./games/Quinto",
+      "serverPath": "quintoServer.js",
+      "standAlonePort": 8082,
+      "keepSockets": false
+    }
   ]
 }

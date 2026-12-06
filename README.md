@@ -5,9 +5,9 @@ The lobby uses the sibling `allgameplugin` checkout as a local package dependenc
 
 ## Selecting games
 
-By default, the lobby looks for `serverconfig.js` in every folder under `games/`. To select specific games, create a JSON file with a `gameConfigs` array containing paths to their `serverconfig.js` files. Paths in the array are relative to the JSON file.
+By default, the lobby looks for `serverconfig.js` in every folder under `games/`. To define the available games explicitly, copy `allGameLobby.config.example.json` to `allGameLobby.config.json` and edit its `gameConfigs` array. Each entry defines a game name, a game directory relative to the config file, a server script relative to that directory, and optional lobby settings such as `keepSockets`.
 
-For example, copy `allGameLobby.config.example.json` to `allGameLobby.config.json` and edit the list. You can then start the server normally; it will load that file automatically. Or pass another config file explicitly:
+The active `allGameLobby.config.json` is ignored by Git so machine-specific game selections aren't committed. The example file remains tracked. The lobby loads the active config automatically, or you can pass another config file explicitly:
 
 ```sh
 node allGameLobbyServer.js --config ./my-lobby-games.json
